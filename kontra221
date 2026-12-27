@@ -1,8 +1,8 @@
 --[[
-    [T] STRIKE FORCE · single-file loader
+    [T] STRIKE FORCE · single-file loader (v1.1.0)
     target: [❄️EVENT] Strike Force (Roblox)
     executor: Real
-    usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/.../strikeforce.lua"))()
+    usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/chynya603-arch/kontra-hub1/main/kontra221"))()
 --]]
 
 local genv = (typeof(getgenv) == "function" and getgenv()) or _G
@@ -115,57 +115,33 @@ if genv.SF and genv.SF.destroy then pcall(genv.SF.destroy) end
 -- CONFIG
 -- ============================================================
 local SF = {
-    version = "1.0.0",
+    version = "1.1.0",
     game = "Strike Force",
     cfg = {
         aim = { enabled = false, key = Enum.KeyCode.E, fov = 120, smooth = 0.15, part = "Head", team = true },
         esp = { enabled = false, color = Color3.fromRGB(255, 0, 255) },
         trig = { enabled = false, key = Enum.KeyCode.F, delay = 0.05 },
-        move = { speed = false, speedVal = 60, fly = false, flySpeed = 50, noclip = false },
-        misc = { norecoil = true, wallbang = false },
+        move = { speed = false, speedVal = 20, fly = false, flySpeed = 40, noclip = false },
+        misc = { norecoil = true },
     },
 }
 genv.SF = SF
 
 boot_panel("[STRIKE FORCE " .. SF.version .. "]", Color3.fromRGB(255, 0, 255))
 boot_panel("executor  " .. tostring((typeof(identifyexecutor) == "function" and identifyexecutor()) or "Real"))
-boot_panel("drawing   " .. tostring(typeof(Drawing) ~= "nil") ..
-    "   hooks " .. tostring(typeof(hookmetamethod) == "function") ..
-    "   files " .. tostring(typeof(writefile) == "function"))
 
 -- ============================================================
--- ANTICHEAT BYPASS
+-- ANTICHEAT BYPASS (отложенный, только Kick)
 -- ============================================================
-local function bypass()
+task.delay(8, function()
     if typeof(hookmetamethod) ~= "function" then return end
-
     local oldNamecall
     oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-        local method = getnamecallmethod()
-        if method == "Kick" and self == LP then return nil end
-        if method == "FireServer" then
-            local args = {...}
-            -- фильтр подозрительных вызовов (заглушка)
-        end
+        if getnamecallmethod() == "Kick" and self == LP then return nil end
         return oldNamecall(self, ...)
     end)
-
-    local oldIndex
-    oldIndex = hookmetamethod(game, "__index", function(self, key)
-        if key == "HttpGet" or key == "HttpPost" then
-            return function() return "" end
-        end
-        return oldIndex(self, key)
-    end)
-
-    task.wait(2)
-    local fake = Instance.new("Folder")
-    fake.Name = "RobloxInternal"
-    fake.Parent = game:GetService("CoreGui")
-end
-
-pcall(bypass)
-boot_panel("ok    anticheat bypass")
+    boot_panel("ok    bypass (delayed)", Color3.fromRGB(118, 226, 158))
+end)
 
 -- ============================================================
 -- AIMBOT
@@ -256,16 +232,23 @@ end)
 boot_panel("ok    triggerbot")
 
 -- ============================================================
--- MOVEMENT
+-- MOVEMENT (плавный speed)
 -- ============================================================
-RunService.Heartbeat:Connect(function()
+local currentSpeed = 16
+
+RunService.Heartbeat:Connect(function(dt)
     local M = SF.cfg.move
     local char = LP.Character
     if not char then return end
 
     if M.speed then
         local hum = char:FindFirstChild("Humanoid")
-        if hum then hum.WalkSpeed = M.speedVal end
+        if hum then
+            currentSpeed = currentSpeed + (M.speedVal - currentSpeed) * math.min(dt * 4, 1)
+            hum.WalkSpeed = currentSpeed
+        end
+    else
+        currentSpeed = 16
     end
 
     if M.noclip then
@@ -289,7 +272,7 @@ end)
 boot_panel("ok    movement")
 
 -- ============================================================
--- MISC (no recoil / wallbang)
+-- MISC
 -- ============================================================
 RunService.RenderStepped:Connect(function()
     if SF.cfg.misc.norecoil then
@@ -324,7 +307,7 @@ stroke.Parent = frame
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1,0,0,30)
-title.Text = "[T] Strike Force Cheat"
+title.Text = "[T] Strike Force Cheat v1.1"
 title.TextColor3 = Color3.fromRGB(255,0,255)
 title.BackgroundTransparency = 1
 title.Font = Enum.Font.Code
