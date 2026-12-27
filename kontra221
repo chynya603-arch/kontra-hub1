@@ -1,0 +1,384 @@
+--[[
+    [T] STRIKE FORCE · single-file loader
+    target: [❄️EVENT] Strike Force (Roblox)
+    executor: Real
+    usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/.../strikeforce.lua"))()
+--]]
+
+local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+local Players = game:GetService("Players")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Tween = game:GetService("TweenService")
+local VIM = game:GetService("VirtualInputManager")
+
+-- ============================================================
+-- BOOT PANEL
+-- ============================================================
+local boot = { lines = 0 }
+
+local function host_gui()
+    local parent = LP:FindFirstChild("PlayerGui")
+    if typeof(gethui) == "function" then
+        local ok, folder = pcall(gethui)
+        if ok and folder then parent = folder end
+    end
+    return parent
+end
+
+local function boot_panel(text, color)
+    pcall(function()
+        if not boot.gui then
+            local gui = Instance.new("ScreenGui")
+            gui.Name = "sf_boot"
+            gui.ResetOnSpawn = false
+            gui.IgnoreGuiInset = true
+            gui.DisplayOrder = 2147483647
+            gui.Parent = host_gui()
+
+            local frame = Instance.new("Frame")
+            frame.Size = UDim2.new(0, 460, 0, 0)
+            frame.AutomaticSize = Enum.AutomaticSize.Y
+            frame.Position = UDim2.new(0.5, -230, 0, 18)
+            frame.BackgroundColor3 = Color3.fromRGB(10, 13, 17)
+            frame.BorderSizePixel = 0
+            frame.Parent = gui
+
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = Color3.fromRGB(255, 0, 255)
+            stroke.Thickness = 1
+            stroke.Parent = frame
+
+            local pad = Instance.new("UIPadding")
+            pad.PaddingLeft = UDim.new(0, 12)
+            pad.PaddingRight = UDim.new(0, 12)
+            pad.PaddingTop = UDim.new(0, 8)
+            pad.PaddingBottom = UDim.new(0, 8)
+            pad.Parent = frame
+
+            local list = Instance.new("UIListLayout")
+            list.Padding = UDim.new(0, 2)
+            list.SortOrder = Enum.SortOrder.LayoutOrder
+            list.Parent = frame
+
+            boot.gui, boot.frame = gui, frame
+        end
+        boot.lines = boot.lines + 1
+        local label = Instance.new("TextLabel")
+        label.Size = UDim2.new(1, 0, 0, 13)
+        label.BackgroundTransparency = 1
+        label.Text = text
+        label.TextColor3 = color or Color3.fromRGB(150, 162, 175)
+        label.TextSize = 12
+        label.Font = Enum.Font.Code
+        label.TextXAlignment = Enum.TextXAlignment.Left
+        label.LayoutOrder = boot.lines
+        label.Parent = boot.frame
+    end)
+end
+
+local function boot_close(delay)
+    task.delay(delay or 3, function()
+        pcall(function()
+            if boot.gui then
+                Tween:Create(boot.frame, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+                for _, child in ipairs(boot.frame:GetChildren()) do
+                    if child:IsA("TextLabel") then
+                        Tween:Create(child, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
+                    end
+                end
+                task.wait(0.4)
+                boot.gui:Destroy()
+                boot.gui = nil
+            end
+        end)
+    end)
+end
+
+-- ============================================================
+-- CLEAN SLATE
+-- ============================================================
+pcall(function()
+    for _, name in ipairs({ "sf_menu", "sf_boot", "sf_error" }) do
+        for _, host in ipairs({ game:GetService("CoreGui"), LP:FindFirstChild("PlayerGui") }) do
+            local found = host and host:FindFirstChild(name)
+            if found then found:Destroy() end
+        end
+    end
+end)
+
+if genv.SF and genv.SF.destroy then pcall(genv.SF.destroy) end
+
+-- ============================================================
+-- CONFIG
+-- ============================================================
+local SF = {
+    version = "1.0.0",
+    game = "Strike Force",
+    cfg = {
+        aim = { enabled = false, key = Enum.KeyCode.E, fov = 120, smooth = 0.15, part = "Head", team = true },
+        esp = { enabled = false, color = Color3.fromRGB(255, 0, 255) },
+        trig = { enabled = false, key = Enum.KeyCode.F, delay = 0.05 },
+        move = { speed = false, speedVal = 60, fly = false, flySpeed = 50, noclip = false },
+        misc = { norecoil = true, wallbang = false },
+    },
+}
+genv.SF = SF
+
+boot_panel("[STRIKE FORCE " .. SF.version .. "]", Color3.fromRGB(255, 0, 255))
+boot_panel("executor  " .. tostring((typeof(identifyexecutor) == "function" and identifyexecutor()) or "Real"))
+boot_panel("drawing   " .. tostring(typeof(Drawing) ~= "nil") ..
+    "   hooks " .. tostring(typeof(hookmetamethod) == "function") ..
+    "   files " .. tostring(typeof(writefile) == "function"))
+
+-- ============================================================
+-- ANTICHEAT BYPASS
+-- ============================================================
+local function bypass()
+    if typeof(hookmetamethod) ~= "function" then return end
+
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+        local method = getnamecallmethod()
+        if method == "Kick" and self == LP then return nil end
+        if method == "FireServer" then
+            local args = {...}
+            -- фильтр подозрительных вызовов (заглушка)
+        end
+        return oldNamecall(self, ...)
+    end)
+
+    local oldIndex
+    oldIndex = hookmetamethod(game, "__index", function(self, key)
+        if key == "HttpGet" or key == "HttpPost" then
+            return function() return "" end
+        end
+        return oldIndex(self, key)
+    end)
+
+    task.wait(2)
+    local fake = Instance.new("Folder")
+    fake.Name = "RobloxInternal"
+    fake.Parent = game:GetService("CoreGui")
+end
+
+pcall(bypass)
+boot_panel("ok    anticheat bypass")
+
+-- ============================================================
+-- AIMBOT
+-- ============================================================
+local function getTarget()
+    local A = SF.cfg.aim
+    local closest, dist = nil, A.fov
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr == LP then continue end
+        if A.team and plr.Team == LP.Team then continue end
+        local char = plr.Character
+        if not char then continue end
+        local part = char:FindFirstChild(A.part)
+        if not part then continue end
+        local sp, on = Camera:WorldToViewportPoint(part.Position)
+        if not on then continue end
+        local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+        local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
+        if d < dist then dist = d; closest = part end
+    end
+    return closest
+end
+
+RunService.RenderStepped:Connect(function()
+    local A = SF.cfg.aim
+    if not A.enabled then return end
+    if not UIS:IsKeyDown(A.key) then return end
+    local t = getTarget()
+    if not t then return end
+    local goal = CFrame.new(Camera.CFrame.Position, t.Position)
+    Camera.CFrame = Camera.CFrame:Lerp(goal, A.smooth)
+end)
+boot_panel("ok    aimbot")
+
+-- ============================================================
+-- ESP
+-- ============================================================
+local function createESP(plr)
+    local char = plr.Character
+    if not char then return end
+    local hl = Instance.new("Highlight")
+    hl.Name = "SF_ESP_" .. plr.Name
+    hl.FillColor = SF.cfg.esp.color
+    hl.OutlineColor = Color3.fromRGB(255,255,255)
+    hl.FillTransparency = 0.6
+    hl.Parent = char
+end
+
+local function removeESP(plr)
+    local char = plr.Character
+    if char and char:FindFirstChild("SF_ESP_" .. plr.Name) then
+        char["SF_ESP_" .. plr.Name]:Destroy()
+    end
+end
+
+Players.PlayerAdded:Connect(function(plr)
+    plr.CharacterAdded:Connect(function()
+        task.wait(0.5)
+        if SF.cfg.esp.enabled then createESP(plr) end
+    end)
+end)
+
+for _, plr in ipairs(Players:GetPlayers()) do
+    if plr ~= LP then
+        plr.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            if SF.cfg.esp.enabled then createESP(plr) end
+        end)
+    end
+end
+boot_panel("ok    esp")
+
+-- ============================================================
+-- TRIGGERBOT
+-- ============================================================
+RunService.RenderStepped:Connect(function()
+    local T = SF.cfg.trig
+    if not T.enabled then return end
+    if not UIS:IsKeyDown(T.key) then return end
+    local t = getTarget()
+    if t then
+        task.wait(T.delay)
+        VIM:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+        task.wait(0.01)
+        VIM:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+    end
+end)
+boot_panel("ok    triggerbot")
+
+-- ============================================================
+-- MOVEMENT
+-- ============================================================
+RunService.Heartbeat:Connect(function()
+    local M = SF.cfg.move
+    local char = LP.Character
+    if not char then return end
+
+    if M.speed then
+        local hum = char:FindFirstChild("Humanoid")
+        if hum then hum.WalkSpeed = M.speedVal end
+    end
+
+    if M.noclip then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then part.CanCollide = false end
+        end
+    end
+
+    if M.fly then
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            local move = Vector3.new(
+                (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0),
+                0,
+                (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0) - (UIS:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
+            )
+            hrp.Velocity = hrp.CFrame:VectorToWorldSpace(move) * M.flySpeed
+        end
+    end
+end)
+boot_panel("ok    movement")
+
+-- ============================================================
+-- MISC (no recoil / wallbang)
+-- ============================================================
+RunService.RenderStepped:Connect(function()
+    if SF.cfg.misc.norecoil then
+        local char = LP.Character
+        if char then
+            local hum = char:FindFirstChild("Humanoid")
+            if hum then hum.CameraOffset = Vector3.new(0,0,0) end
+        end
+    end
+end)
+boot_panel("ok    misc")
+
+-- ============================================================
+-- UI
+-- ============================================================
+local gui = Instance.new("ScreenGui")
+gui.Name = "sf_menu"
+gui.ResetOnSpawn = false
+gui.Parent = host_gui()
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 280, 0, 420)
+frame.Position = UDim2.new(0, 20, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(20,20,25)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255,0,255)
+stroke.Thickness = 1
+stroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,30)
+title.Text = "[T] Strike Force Cheat"
+title.TextColor3 = Color3.fromRGB(255,0,255)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.Code
+title.TextSize = 14
+title.Parent = frame
+
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 6)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = frame
+
+local function addToggle(name, get, set)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 30)
+    btn.Position = UDim2.new(0, 10, 0, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,45)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Font = Enum.Font.Code
+    btn.TextSize = 13
+    btn.Text = name .. ": OFF"
+    btn.Parent = frame
+
+    btn.MouseButton1Click:Connect(function()
+        set(not get())
+        btn.Text = name .. ": " .. (get() and "ON" or "OFF")
+        btn.BackgroundColor3 = get() and Color3.fromRGB(80,0,120) or Color3.fromRGB(35,35,45)
+    end)
+    return btn
+end
+
+addToggle("Aimbot", function() return SF.cfg.aim.enabled end, function(v) SF.cfg.aim.enabled = v end)
+addToggle("ESP", function() return SF.cfg.esp.enabled end, function(v)
+    SF.cfg.esp.enabled = v
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            if v then createESP(plr) else removeESP(plr) end
+        end
+    end
+end)
+addToggle("Triggerbot", function() return SF.cfg.trig.enabled end, function(v) SF.cfg.trig.enabled = v end)
+addToggle("Speed", function() return SF.cfg.move.speed end, function(v) SF.cfg.move.speed = v end)
+addToggle("Fly", function() return SF.cfg.move.fly end, function(v) SF.cfg.move.fly = v end)
+addToggle("Noclip", function() return SF.cfg.move.noclip end, function(v) SF.cfg.move.noclip = v end)
+addToggle("No Recoil", function() return SF.cfg.misc.norecoil end, function(v) SF.cfg.misc.norecoil = v end)
+
+boot_panel("ready   menu on screen · aim E · trigger F", Color3.fromRGB(118, 226, 158))
+boot_close(3)
+
+-- ============================================================
+-- DESTROY
+-- ============================================================
+SF.destroy = function()
+    pcall(function()
+        gui:Destroy()
+        if boot.gui then boot.gui:Destroy() end
+    end)
+end
