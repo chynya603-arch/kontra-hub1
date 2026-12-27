@@ -1,17 +1,15 @@
 --[[
-    [T] STRIKE FORCE · enemies-only Highlight ESP (v1.9.0)
+    [T] STRIKE FORCE · file explorer (v1.0.0)
     usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/chynya603-arch/kontra-hub1/refs/heads/main/kontra221"))()
 --]]
 
 local genv = (typeof(getgenv) == "function" and getgenv()) or _G
 local Players = game:GetService("Players")
 local LP = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
-local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 
 pcall(function()
-    for _, name in ipairs({ "sf_menu", "sf_boot" }) do
+    for _, name in ipairs({ "sf_explorer" }) do
         for _, host in ipairs({ game:GetService("CoreGui"), LP:FindFirstChild("PlayerGui") }) do
             local found = host and host:FindFirstChild(name)
             if found then found:Destroy() end
@@ -19,174 +17,175 @@ pcall(function()
     end
 end)
 
-if genv.SF and genv.SF.destroy then pcall(genv.SF.destroy) end
+if genv.SF_EXP and genv.SF_EXP.destroy then pcall(genv.SF_EXP.destroy) end
 
-local started = false
-
-local function start()
-    if started then return end
-    started = true
-
-    local function host_gui()
-        local parent = LP:FindFirstChild("PlayerGui")
-        if typeof(gethui) == "function" then
-            local ok, folder = pcall(gethui)
-            if ok and folder then parent = folder end
-        end
-        return parent
+local function host_gui()
+    local parent = LP:FindFirstChild("PlayerGui")
+    if typeof(gethui) == "function" then
+        local ok, folder = pcall(gethui)
+        if ok and folder then parent = folder end
     end
-
-    local SF = {
-        version = "1.9.0",
-        cfg = {
-            esp = { enabled = false, color = Color3.fromRGB(255, 0, 80) },
-        },
-    }
-    genv.SF = SF
-
-    local esp_highlights = {}
-
-    local function isEnemy(plr)
-        if plr == LP then return false end
-        if LP.Team and plr.Team then
-            return plr.Team ~= LP.Team
-        end
-        -- если команд нет: проверяем, не союзник ли по цвету или по имени
-        if LP.TeamColor and plr.TeamColor then
-            return plr.TeamColor ~= LP.TeamColor
-        end
-        -- если вообще нет данных — считаем всех врагами, кроме себя
-        return true
-    end
-
-    local function removeESP(plr)
-        local hl = esp_highlights[plr]
-        if hl then
-            pcall(function() hl:Destroy() end)
-            esp_highlights[plr] = nil
-        end
-        local char = plr.Character
-        if char then
-            local old = char:FindFirstChild("SF_ESP_HL")
-            if old then old:Destroy() end
-        end
-    end
-
-    local function createESP(plr)
-        if plr == LP then return end
-        if esp_highlights[plr] then return end
-        local char = plr.Character
-        if not char then return end
-        local hrp = char:FindFirstChild("HumanoidRootPart")
-        if not hrp then return end
-
-        local hl = Instance.new("Highlight")
-        hl.Name = "SF_ESP_HL"
-        hl.Adornee = char
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.FillColor = SF.cfg.esp.color
-        hl.OutlineColor = SF.cfg.esp.color
-        hl.FillTransparency = 0.55
-        hl.OutlineTransparency = 0
-        hl.Parent = char
-
-        esp_highlights[plr] = hl
-    end
-
-    Players.PlayerAdded:Connect(function(plr)
-        plr.CharacterAdded:Connect(function()
-            task.wait(0.5)
-            if SF.cfg.esp.enabled and isEnemy(plr) then createESP(plr) end
-        end)
-    end)
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP then
-            plr.CharacterAdded:Connect(function()
-                task.wait(0.5)
-                if SF.cfg.esp.enabled and isEnemy(plr) then createESP(plr) end
-            end)
-        end
-    end
-
-    RunService.RenderStepped:Connect(function()
-        if not SF.cfg.esp.enabled then return end
-        for plr, hl in pairs(esp_highlights) do
-            if not isEnemy(plr) then
-                removeESP(plr)
-            else
-                local char = plr.Character
-                if char then
-                    hl.Adornee = char
-                    hl.FillColor = SF.cfg.esp.color
-                    hl.OutlineColor = SF.cfg.esp.color
-                else
-                    removeESP(plr)
-                end
-            end
-        end
-    end)
-
-    -- UI
-    local gui = Instance.new("ScreenGui")
-    gui.Name = "sf_menu"
-    gui.ResetOnSpawn = false
-    gui.Parent = host_gui()
-
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 240, 0, 120)
-    frame.Position = UDim2.new(0, 20, 0, 20)
-    frame.BackgroundColor3 = Color3.fromRGB(20,20,25)
-    frame.BorderSizePixel = 0
-    frame.Parent = gui
-
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(255,0,255)
-    stroke.Thickness = 1
-    stroke.Parent = frame
-
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1,0,0,30)
-    title.Text = "[T] Strike Force v" .. SF.version
-    title.TextColor3 = Color3.fromRGB(255,0,255)
-    title.BackgroundTransparency = 1
-    title.Font = Enum.Font.Code
-    title.TextSize = 14
-    title.Parent = frame
-
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -20, 0, 30)
-    btn.Position = UDim2.new(0, 10, 0, 40)
-    btn.BackgroundColor3 = Color3.fromRGB(35,35,45)
-    btn.TextColor3 = Color3.fromRGB(255,255,255)
-    btn.Font = Enum.Font.Code
-    btn.TextSize = 13
-    btn.Text = "ESP: OFF"
-    btn.Parent = frame
-
-    btn.MouseButton1Click:Connect(function()
-        SF.cfg.esp.enabled = not SF.cfg.esp.enabled
-        btn.Text = "ESP: " .. (SF.cfg.esp.enabled and "ON" or "OFF")
-        btn.BackgroundColor3 = SF.cfg.esp.enabled and Color3.fromRGB(80,0,120) or Color3.fromRGB(35,35,45)
-        for _, plr in ipairs(Players:GetPlayers()) do
-            if isEnemy(plr) then
-                if SF.cfg.esp.enabled then createESP(plr) else removeESP(plr) end
-            end
-        end
-    end)
-
-    SF.destroy = function()
-        pcall(function()
-            for plr in pairs(esp_highlights) do removeESP(plr) end
-            gui:Destroy()
-        end)
-    end
+    return parent
 end
 
-UIS.InputBegan:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.Insert then
-        start()
+local SF = { version = "1.0.0" }
+genv.SF_EXP = SF
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "sf_explorer"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = host_gui()
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 520, 0, 420)
+frame.Position = UDim2.new(0.5, -260, 0.5, -210)
+frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 0, 255)
+stroke.Thickness = 1
+stroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 32)
+title.Text = "[T] File Explorer · game tree"
+title.TextColor3 = Color3.fromRGB(255, 0, 255)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.Code
+title.TextSize = 14
+title.Parent = frame
+
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -20, 0, 28)
+searchBox.Position = UDim2.new(0, 10, 0, 38)
+searchBox.BackgroundColor3 = Color3.fromRGB(30, 33, 42)
+searchBox.TextColor3 = Color3.fromRGB(230, 230, 230)
+searchBox.PlaceholderText = "search by name..."
+searchBox.PlaceholderColor3 = Color3.fromRGB(120, 125, 140)
+searchBox.Font = Enum.Font.Code
+searchBox.TextSize = 13
+searchBox.Text = ""
+searchBox.ClearTextOnFocus = false
+searchBox.Parent = frame
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -20, 1, -110)
+scroll.Position = UDim2.new(0, 10, 0, 72)
+scroll.BackgroundColor3 = Color3.fromRGB(24, 26, 33)
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 6
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = frame
+
+local list = Instance.new("UIListLayout")
+list.Padding = UDim.new(0, 2)
+list.SortOrder = Enum.SortOrder.LayoutOrder
+list.Parent = scroll
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, -20, 0, 24)
+status.Position = UDim2.new(0, 10, 1, -30)
+status.BackgroundTransparency = 1
+status.TextColor3 = Color3.fromRGB(150, 162, 175)
+status.Font = Enum.Font.Code
+status.TextSize = 12
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Text = "ready"
+status.Parent = frame
+
+local function fullPath(obj)
+    local parts = {}
+    local cur = obj
+    while cur and cur ~= game do
+        table.insert(parts, 1, cur.Name)
+        cur = cur.Parent
     end
+    table.insert(parts, 1, "game")
+    return table.concat(parts, ".")
+end
+
+local function addRow(text, path)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 22)
+    btn.BackgroundColor3 = Color3.fromRGB(28, 31, 40)
+    btn.TextColor3 = Color3.fromRGB(220, 220, 220)
+    btn.Font = Enum.Font.Code
+    btn.TextSize = 12
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Text = "  " .. text
+    btn.Parent = scroll
+    btn.MouseButton1Click:Connect(function()
+        if setclipboard then
+            pcall(setclipboard, path)
+        end
+        status.Text = "copied: " .. path
+    end)
+end
+
+local ROOTS = {
+    workspace,
+    Players,
+    game:GetService("ReplicatedStorage"),
+    game:GetService("ServerScriptService"),
+    game:GetService("ServerStorage"),
+    game:GetService("StarterGui"),
+    game:GetService("StarterPack"),
+    game:GetService("Lighting"),
+    game:GetService("SoundService"),
+    game:GetService("Chat"),
+    game:GetService("Teams"),
+}
+
+local function build(filter)
+    for _, child in ipairs(scroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    filter = string.lower(filter or "")
+    local count = 0
+    for _, root in ipairs(ROOTS) do
+        if not root then continue end
+        local rootName = root.Name
+        if filter == "" or string.find(string.lower(rootName), filter, 1, true) then
+            addRow(rootName .. "  [" .. root.ClassName .. "]", fullPath(root))
+            count = count + 1
+        end
+        for _, child in ipairs(root:GetChildren()) do
+            if count >= 400 then break end
+            local name = child.Name
+            if filter == "" or string.find(string.lower(name), filter, 1, true) then
+                addRow(rootName .. " > " .. name .. "  [" .. child.ClassName .. "]", fullPath(child))
+                count = count + 1
+            end
+        end
+    end
+    status.Text = "shown " .. count .. " objects"
+end
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+    build(searchBox.Text)
 end)
 
-print("[SF] loaded, press Insert to start")
+build("")
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 24, 0, 24)
+close.Position = UDim2.new(1, -30, 0, 4)
+close.BackgroundColor3 = Color3.fromRGB(60, 20, 30)
+close.TextColor3 = Color3.fromRGB(255, 255, 255)
+close.Font = Enum.Font.Code
+close.TextSize = 16
+close.Text = "X"
+close.Parent = frame
+close.MouseButton1Click:Connect(function()
+    gui.Visible = not gui.Visible
+end)
+
+SF.destroy = function()
+    pcall(function() gui:Destroy() end)
+end
+
+print("[SF] explorer loaded")
