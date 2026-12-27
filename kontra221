@@ -1,5 +1,5 @@
 --[[
-    [T] STRIKE FORCE · 2D enemy ESP (v1.8.0)
+    [T] STRIKE FORCE · enemies-only Highlight ESP (v1.9.0)
     usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/chynya603-arch/kontra-hub1/refs/heads/main/kontra221"))()
 --]]
 
@@ -9,7 +9,6 @@ local LP = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
-local Tween = game:GetService("TweenService")
 
 pcall(function()
     for _, name in ipairs({ "sf_menu", "sf_boot" }) do
@@ -38,63 +37,60 @@ local function start()
     end
 
     local SF = {
-        version = "1.8.0",
+        version = "1.9.0",
         cfg = {
             esp = { enabled = false, color = Color3.fromRGB(255, 0, 80) },
         },
     }
     genv.SF = SF
 
-    -- ========================================================
-    -- 2D ESP через BillboardGui на каждом враге
-    -- ========================================================
-    local esp_guis = {}
+    local esp_highlights = {}
 
     local function isEnemy(plr)
         if plr == LP then return false end
         if LP.Team and plr.Team then
             return plr.Team ~= LP.Team
         end
-        return true -- если команд нет, считаем всех врагами
+        -- если команд нет: проверяем, не союзник ли по цвету или по имени
+        if LP.TeamColor and plr.TeamColor then
+            return plr.TeamColor ~= LP.TeamColor
+        end
+        -- если вообще нет данных — считаем всех врагами, кроме себя
+        return true
     end
 
     local function removeESP(plr)
-        local bg = esp_guis[plr]
-        if bg then
-            pcall(function() bg:Destroy() end)
-            esp_guis[plr] = nil
+        local hl = esp_highlights[plr]
+        if hl then
+            pcall(function() hl:Destroy() end)
+            esp_highlights[plr] = nil
         end
         local char = plr.Character
         if char then
-            local old = char:FindFirstChild("SF_ESP_BILLBOARD")
+            local old = char:FindFirstChild("SF_ESP_HL")
             if old then old:Destroy() end
         end
     end
 
     local function createESP(plr)
         if plr == LP then return end
-        if esp_guis[plr] then return end
+        if esp_highlights[plr] then return end
         local char = plr.Character
         if not char then return end
-        local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-        if not head then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
 
-        local bg = Instance.new("BillboardGui")
-        bg.Name = "SF_ESP_BILLBOARD"
-        bg.Adornee = head
-        bg.AlwaysOnTop = true
-        bg.Size = UDim2.new(0, 60, 0, 80)
-        bg.StudsOffset = Vector3.new(0, 2, 0)
-        bg.Parent = char
+        local hl = Instance.new("Highlight")
+        hl.Name = "SF_ESP_HL"
+        hl.Adornee = char
+        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.FillColor = SF.cfg.esp.color
+        hl.OutlineColor = SF.cfg.esp.color
+        hl.FillTransparency = 0.55
+        hl.OutlineTransparency = 0
+        hl.Parent = char
 
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.new(1, 0, 1, 0)
-        frame.BackgroundTransparency = 1
-        frame.BorderSizePixel = 2
-        frame.BorderColor3 = SF.cfg.esp.color
-        frame.Parent = bg
-
-        esp_guis[plr] = bg
+        esp_highlights[plr] = hl
     end
 
     Players.PlayerAdded:Connect(function(plr)
@@ -115,33 +111,30 @@ local function start()
 
     RunService.RenderStepped:Connect(function()
         if not SF.cfg.esp.enabled then return end
-        for plr, bg in pairs(esp_guis) do
-            local char = plr.Character
-            if not char or not isEnemy(plr) then
+        for plr, hl in pairs(esp_highlights) do
+            if not isEnemy(plr) then
                 removeESP(plr)
             else
-                local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-                if head then
-                    bg.Adornee = head
-                    local frame = bg:FindFirstChildOfClass("Frame")
-                    if frame then
-                        frame.BorderColor3 = SF.cfg.esp.color
-                    end
+                local char = plr.Character
+                if char then
+                    hl.Adornee = char
+                    hl.FillColor = SF.cfg.esp.color
+                    hl.OutlineColor = SF.cfg.esp.color
+                else
+                    removeESP(plr)
                 end
             end
         end
     end)
 
-    -- ========================================================
     -- UI
-    -- ========================================================
     local gui = Instance.new("ScreenGui")
     gui.Name = "sf_menu"
     gui.ResetOnSpawn = false
     gui.Parent = host_gui()
 
     local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0, 240, 0, 160)
+    frame.Size = UDim2.new(0, 240, 0, 120)
     frame.Position = UDim2.new(0, 20, 0, 20)
     frame.BackgroundColor3 = Color3.fromRGB(20,20,25)
     frame.BorderSizePixel = 0
@@ -161,41 +154,30 @@ local function start()
     title.TextSize = 14
     title.Parent = frame
 
-    local list = Instance.new("UIListLayout")
-    list.Padding = UDim.new(0, 6)
-    list.SortOrder = Enum.SortOrder.LayoutOrder
-    list.Parent = frame
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 30)
+    btn.Position = UDim2.new(0, 10, 0, 40)
+    btn.BackgroundColor3 = Color3.fromRGB(35,35,45)
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.Font = Enum.Font.Code
+    btn.TextSize = 13
+    btn.Text = "ESP: OFF"
+    btn.Parent = frame
 
-    local function addToggle(name, get, set)
-        local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(1, -20, 0, 30)
-        btn.Position = UDim2.new(0, 10, 0, 0)
-        btn.BackgroundColor3 = Color3.fromRGB(35,35,45)
-        btn.TextColor3 = Color3.fromRGB(255,255,255)
-        btn.Font = Enum.Font.Code
-        btn.TextSize = 13
-        btn.Text = name .. ": OFF"
-        btn.Parent = frame
-        btn.MouseButton1Click:Connect(function()
-            set(not get())
-            btn.Text = name .. ": " .. (get() and "ON" or "OFF")
-            btn.BackgroundColor3 = get() and Color3.fromRGB(80,0,120) or Color3.fromRGB(35,35,45)
-        end)
-        return btn
-    end
-
-    addToggle("ESP", function() return SF.cfg.esp.enabled end, function(v)
-        SF.cfg.esp.enabled = v
+    btn.MouseButton1Click:Connect(function()
+        SF.cfg.esp.enabled = not SF.cfg.esp.enabled
+        btn.Text = "ESP: " .. (SF.cfg.esp.enabled and "ON" or "OFF")
+        btn.BackgroundColor3 = SF.cfg.esp.enabled and Color3.fromRGB(80,0,120) or Color3.fromRGB(35,35,45)
         for _, plr in ipairs(Players:GetPlayers()) do
             if isEnemy(plr) then
-                if v then createESP(plr) else removeESP(plr) end
+                if SF.cfg.esp.enabled then createESP(plr) else removeESP(plr) end
             end
         end
     end)
 
     SF.destroy = function()
         pcall(function()
-            for plr in pairs(esp_guis) do removeESP(plr) end
+            for plr in pairs(esp_highlights) do removeESP(plr) end
             gui:Destroy()
         end)
     end
