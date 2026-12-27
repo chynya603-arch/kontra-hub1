@@ -1,7 +1,5 @@
 --[[
-    [T] STRIKE FORCE · manual-start loader (v1.4.0)
-    target: [❄️EVENT] Strike Force (Roblox)
-    executor: Real
+    [T] STRIKE FORCE · enemies-only ESP (v1.7.0)
     usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/chynya603-arch/kontra-hub1/main/kontra221"))()
 --]]
 
@@ -13,9 +11,6 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local Tween = game:GetService("TweenService")
 
--- ============================================================
--- CLEAN SLATE
--- ============================================================
 pcall(function()
     for _, name in ipairs({ "sf_menu", "sf_boot" }) do
         for _, host in ipairs({ game:GetService("CoreGui"), LP:FindFirstChild("PlayerGui") }) do
@@ -27,18 +22,12 @@ end)
 
 if genv.SF and genv.SF.destroy then pcall(genv.SF.destroy) end
 
--- ============================================================
--- НИЧЕГО НЕ ЗАПУСКАЕМ ДО INSERT
--- ============================================================
 local started = false
 
 local function start()
     if started then return end
     started = true
 
-    -- ========================================================
-    -- BOOT
-    -- ========================================================
     local boot = { lines = 0 }
     local function host_gui()
         local parent = LP:FindFirstChild("PlayerGui")
@@ -106,31 +95,100 @@ local function start()
         end)
     end
 
-    -- ========================================================
-    -- CONFIG
-    -- ========================================================
     local SF = {
-        version = "1.4.0",
-        game = "Strike Force",
+        version = "1.7.0",
         cfg = {
             aim = { enabled = false, key = Enum.KeyCode.E, fov = 60, smooth = 0.45, part = "Head", team = true },
-            esp = { enabled = false, color = Color3.fromRGB(255, 0, 255) },
+            esp = { enabled = false, enemyColor = Color3.fromRGB(255, 0, 80) },
             trig = { enabled = false, key = Enum.KeyCode.F, delay = 0.2 },
         },
     }
     genv.SF = SF
 
-    boot_panel("[STRIKE FORCE " .. SF.version .. " · manual]", Color3.fromRGB(255, 0, 255))
+    boot_panel("[STRIKE FORCE " .. SF.version .. " · enemies only]", Color3.fromRGB(255, 0, 255))
     boot_panel("executor  " .. tostring((typeof(identifyexecutor) == "function" and identifyexecutor()) or "Real"))
 
-    -- ========================================================
-    -- AIMBOT
-    -- ========================================================
+    local esp_objects = {}
+
+    local function isEnemy(plr)
+        if plr == LP then return false end
+        if LP.Team == nil or plr.Team == nil then return true end
+        return plr.Team ~= LP.Team
+    end
+
+    local function removeESP(plr)
+        local set = esp_objects[plr]
+        if set then
+            for _, obj in ipairs(set) do
+                pcall(function() obj:Destroy() end)
+            end
+            esp_objects[plr] = nil
+        end
+        local char = plr.Character
+        if char and char:FindFirstChild("SF_ESP_" .. plr.Name) then
+            char["SF_ESP_" .. plr.Name]:Destroy()
+        end
+    end
+
+    local function createESP(plr)
+        if not isEnemy(plr) then return end
+        if esp_objects[plr] then return end
+        local char = plr.Character
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        local head = char:FindFirstChild("Head")
+        if not hrp or not head then return end
+
+        local hl = Instance.new("Highlight")
+        hl.Name = "SF_ESP_" .. plr.Name
+        hl.FillColor = SF.cfg.esp.enemyColor
+        hl.OutlineColor = SF.cfg.esp.enemyColor
+        hl.FillTransparency = 0.45
+        hl.OutlineTransparency = 0
+        hl.Adornee = char
+        hl.Parent = char
+
+        esp_objects[plr] = { hl }
+    end
+
+    Players.PlayerAdded:Connect(function(plr)
+        plr.CharacterAdded:Connect(function()
+            task.wait(0.5)
+            if SF.cfg.esp.enabled and isEnemy(plr) then createESP(plr) end
+        end)
+    end)
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LP then
+            plr.CharacterAdded:Connect(function()
+                task.wait(0.5)
+                if SF.cfg.esp.enabled and isEnemy(plr) then createESP(plr) end
+            end)
+        end
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if not SF.cfg.esp.enabled then return end
+        for plr, set in pairs(esp_objects) do
+            if not isEnemy(plr) then
+                removeESP(plr)
+                continue
+            end
+            local char = plr.Character
+            if char and set[1] then
+                local hl = set[1]
+                hl.FillColor = SF.cfg.esp.enemyColor
+                hl.OutlineColor = SF.cfg.esp.enemyColor
+                hl.Adornee = char
+            end
+        end
+    end)
+
     local function getTarget()
         local A = SF.cfg.aim
         local closest, dist = nil, A.fov
         for _, plr in ipairs(Players:GetPlayers()) do
-            if plr == LP then continue end
+            if not isEnemy(plr) then continue end
             if A.team and plr.Team == LP.Team then continue end
             local char = plr.Character
             if not char then continue end
@@ -154,49 +212,7 @@ local function start()
         local goal = CFrame.new(Camera.CFrame.Position, t.Position)
         Camera.CFrame = Camera.CFrame:Lerp(goal, A.smooth * 0.1)
     end)
-    boot_panel("ok    aimbot")
 
-    -- ========================================================
-    -- ESP
-    -- ========================================================
-    local function createESP(plr)
-        local char = plr.Character
-        if not char then return end
-        local hl = Instance.new("Highlight")
-        hl.Name = "SF_ESP_" .. plr.Name
-        hl.FillColor = SF.cfg.esp.color
-        hl.OutlineColor = Color3.fromRGB(255,255,255)
-        hl.FillTransparency = 0.6
-        hl.Parent = char
-    end
-
-    local function removeESP(plr)
-        local char = plr.Character
-        if char and char:FindFirstChild("SF_ESP_" .. plr.Name) then
-            char["SF_ESP_" .. plr.Name]:Destroy()
-        end
-    end
-
-    Players.PlayerAdded:Connect(function(plr)
-        plr.CharacterAdded:Connect(function()
-            task.wait(0.5)
-            if SF.cfg.esp.enabled then createESP(plr) end
-        end)
-    end)
-
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LP then
-            plr.CharacterAdded:Connect(function()
-                task.wait(0.5)
-                if SF.cfg.esp.enabled then createESP(plr) end
-            end)
-        end
-    end
-    boot_panel("ok    esp")
-
-    -- ========================================================
-    -- TRIGGERBOT
-    -- ========================================================
     RunService.RenderStepped:Connect(function()
         local T = SF.cfg.trig
         if not T.enabled then return end
@@ -210,11 +226,7 @@ local function start()
             VIM:SendMouseButtonEvent(0, 0, 0, false, game, 1)
         end
     end)
-    boot_panel("ok    triggerbot")
 
-    -- ========================================================
-    -- UI
-    -- ========================================================
     local gui = Instance.new("ScreenGui")
     gui.Name = "sf_menu"
     gui.ResetOnSpawn = false
@@ -234,7 +246,7 @@ local function start()
 
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1,0,0,30)
-    title.Text = "[T] Strike Force v1.4"
+    title.Text = "[T] Strike Force v" .. SF.version
     title.TextColor3 = Color3.fromRGB(255,0,255)
     title.BackgroundTransparency = 1
     title.Font = Enum.Font.Code
@@ -268,32 +280,29 @@ local function start()
     addToggle("ESP", function() return SF.cfg.esp.enabled end, function(v)
         SF.cfg.esp.enabled = v
         for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= LP then
+            if isEnemy(plr) then
                 if v then createESP(plr) else removeESP(plr) end
             end
         end
     end)
     addToggle("Triggerbot", function() return SF.cfg.trig.enabled end, function(v) SF.cfg.trig.enabled = v end)
 
-    boot_panel("ready   menu on screen · aim E · trigger F", Color3.fromRGB(118, 226, 158))
+    boot_panel("ready   enemies only · aim E · trigger F", Color3.fromRGB(118, 226, 158))
     boot_close(3)
 
     SF.destroy = function()
         pcall(function()
+            for plr in pairs(esp_objects) do removeESP(plr) end
             gui:Destroy()
             if boot.gui then boot.gui:Destroy() end
         end)
     end
 end
 
--- ============================================================
--- ЖДЁМ INSERT
--- ============================================================
 UIS.InputBegan:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.Insert then
         start()
     end
 end)
 
--- небольшая подсказка в консоль, не в UI
 print("[SF] loaded, press Insert to start")
