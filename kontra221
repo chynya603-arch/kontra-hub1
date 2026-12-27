@@ -1,5 +1,5 @@
 --[[
-    [T] STRIKE FORCE · single-file loader (v1.1.0)
+    [T] STRIKE FORCE · stealth loader (v1.2.0)
     target: [❄️EVENT] Strike Force (Roblox)
     executor: Real
     usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/chynya603-arch/kontra-hub1/main/kontra221"))()
@@ -115,7 +115,7 @@ if genv.SF and genv.SF.destroy then pcall(genv.SF.destroy) end
 -- CONFIG
 -- ============================================================
 local SF = {
-    version = "1.1.0",
+    version = "1.2.0",
     game = "Strike Force",
     cfg = {
         aim = { enabled = false, key = Enum.KeyCode.E, fov = 120, smooth = 0.15, part = "Head", team = true },
@@ -127,21 +127,12 @@ local SF = {
 }
 genv.SF = SF
 
-boot_panel("[STRIKE FORCE " .. SF.version .. "]", Color3.fromRGB(255, 0, 255))
+boot_panel("[STRIKE FORCE " .. SF.version .. " · stealth]", Color3.fromRGB(255, 0, 255))
 boot_panel("executor  " .. tostring((typeof(identifyexecutor) == "function" and identifyexecutor()) or "Real"))
 
 -- ============================================================
--- ANTICHEAT BYPASS (отложенный, только Kick)
+-- БЕЗ ХУКОВ. Ничего не перехватываем.
 -- ============================================================
-task.delay(8, function()
-    if typeof(hookmetamethod) ~= "function" then return end
-    local oldNamecall
-    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-        if getnamecallmethod() == "Kick" and self == LP then return nil end
-        return oldNamecall(self, ...)
-    end)
-    boot_panel("ok    bypass (delayed)", Color3.fromRGB(118, 226, 158))
-end)
 
 -- ============================================================
 -- AIMBOT
@@ -232,7 +223,7 @@ end)
 boot_panel("ok    triggerbot")
 
 -- ============================================================
--- MOVEMENT (плавный speed)
+-- MOVEMENT (только по переключателю, плавно)
 -- ============================================================
 local currentSpeed = 16
 
@@ -307,7 +298,7 @@ stroke.Parent = frame
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1,0,0,30)
-title.Text = "[T] Strike Force Cheat v1.1"
+title.Text = "[T] Strike Force Cheat v1.2"
 title.TextColor3 = Color3.fromRGB(255,0,255)
 title.BackgroundTransparency = 1
 title.Font = Enum.Font.Code
